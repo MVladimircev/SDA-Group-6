@@ -17,7 +17,7 @@ Short but concise please. No `fix stuff`, `WIP`, or `asdfasdf`.
 ## Pull Requests
 
 - One feature or fix per PR **keep them small please**
-- Assign at least one reviewer(team lead) **dont merge your own Pull Request**
+- Assign at least one reviewer **dont merge your own Pull Request**
 - As a reviewer, respond within a day so teammates aren't blocked
 - Resolve all comments before merging
 
