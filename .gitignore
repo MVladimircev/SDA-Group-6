@@ -424,3 +424,18 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# ---- SDA project (Python / data analysis) ----
+# Dataset is downloaded by each person (see README). CommEvents alone is 6.2 GB,
+# GitHub rejects files over 100 MB. Use `git add -f` if you really need to commit a small CSV.
+data/*
+!data/.gitkeep
+*.csv
+# Python environments and Jupyter autosaves
+.venv/
+venv/
+.ipynb_checkpoints/
+# Editor / OS files
+.idea/
+.DS_Store
+.vscode/
