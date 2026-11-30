@@ -4,4 +4,3 @@ scipy
 statsmodels
 matplotlib
 seaborn
-jupyter
