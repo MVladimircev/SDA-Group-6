@@ -8,7 +8,7 @@ def duration_model(df):
     avg sleep duration and GPA.
 
     Returns fitted regression model, including coefficients, p-values, 
-    robust standard errors and measures of mdoel fit 
+    robust standard errors and measures of model fit 
     '''
 
     data = df.copy()
@@ -28,7 +28,7 @@ def consistency_model(df):
     sleep consistency and GPA.
 
     Returns fitted regression model, including coefficients, p-values, 
-    robust standard errors and measures of mdoel fit 
+    robust standard errors and measures of model fit 
     '''
 
     # convert consistency_sd from minutes to hours
