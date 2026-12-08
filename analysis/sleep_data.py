@@ -2,6 +2,7 @@
 """
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 DATA = Path(__file__).resolve().parent.parent / 'data'
@@ -31,8 +32,10 @@ def in_term(dates, calendar):
 def assign_academic_period(dates, calendar, include_holidays=False):
     """Map dates to Banner AcademicPeriod codes (e.g. 201510=Fall 2015, 201520=Spring 2016).
 
-    Nights outside semester bounds (before first day of classes or after last final exam) get pd.NA.
-    When include_holidays=False, mid-semester breaks also receive pd.NA.
+    Nights outside semester bounds (before first day of classes or after last final exam, such as
+    summer and Christmas/winter breaks) always receive pd.NA because they do not belong to a
+    graded Fall/Spring semester. When include_holidays=False, mid-semester breaks (Mid-term/Fall/
+    Spring break, Thanksgiving, Easter) also receive pd.NA; when True, mid-semester breaks are kept.
     """
     event = calendar['Event'].str.lower()
     date = calendar[['Beginning event date', 'End event date']].apply(pd.to_datetime, format='%Y%m%d')
@@ -109,7 +112,8 @@ def load_data(include_holidays=False, min_nights=30):
     """One row per student: gpa, duration (min/day), onset_sd, wake_sd, consistency_sd (min), nights.
 
     include_holidays=False keeps only nights from first day of classes to last exam day, minus breaks.
-    min_nights: drop students with fewer nights (default still needs to be discussed).
+    include_holidays=True keeps all recorded nights year-round (including summer and winter breaks).
+    min_nights: drop students with fewer valid nights (default 30).
     """
     grades = pd.read_csv(DATA / 'CourseGrades(3-6-20).csv')
     sleep = pd.read_csv(DATA / 'FitbitSleep(1-30-20).csv').dropna(subset=['timeoutofbed'])
@@ -135,16 +139,36 @@ def load_data(include_holidays=False, min_nights=30):
 # RQ2: Within-student changes across semesters (mixedlm & semester-to-semester diffs)
 # =============================================================================
 
-def load_rq2_data(include_holidays=False, min_nights=15, min_semesters=2):
+def load_rq2_data(include_holidays=False, min_nights=30, min_semesters=2, consecutive_only=False):
     """Per-student, per-semester sleep and GPA for RQ2 (within-student changes over time).
 
-    Returns (panel, deltas):
-      panel: indexed by (egoid, AcademicPeriod) with gpa, duration, onset_sd, wake_sd,
-             consistency_sd, nights, plus student baselines (*_mean) and within-student
-             deviations (*_within = value - student_mean) ready for statsmodels mixedlm.
-      deltas: indexed by (egoid, AcademicPeriod) with semester-to-semester first differences
-              (delta_gpa, delta_duration, delta_onset_sd, delta_wake_sd, delta_consistency_sd)
-              from each student's previous observed semester.
+    include_holidays : bool, default False
+        Unlike load_data(), where True keeps all nights year-round, here True only adds
+        mid-semester breaks (Mid-term/Fall/Spring break, Thanksgiving, Easter) back into their
+        semester. Summer and Christmas/winter breaks always remain excluded because they do not
+        belong to a graded Fall/Spring AcademicPeriod.
+    min_nights : int, default 30
+        Minimum valid sleep nights required within a semester to retain that student-semester
+        (matches load_data's 30-night threshold so within-semester SDs are reliably estimated).
+    min_semesters : int, default 2
+        Minimum valid semesters required per student (must be >= 2 to observe changes over time).
+    consecutive_only : bool, default False
+        If True, filters `deltas` to directly consecutive semesters (e.g., Fall -> Spring or
+        Spring -> next Fall), dropping transitions that skip one or more semesters. Even when
+        False, `deltas['is_consecutive']` flags consecutive transitions so you can filter or
+        run sensitivity checks.
+
+    Returns
+    -------
+    panel : pd.DataFrame
+        Indexed by (egoid, AcademicPeriod) with gpa, duration, onset_sd, wake_sd,
+        consistency_sd, nights, plus student baselines (*_mean) and within-student
+        deviations (*_within = value - student_mean) ready for statsmodels mixedlm.
+    deltas : pd.DataFrame
+        Indexed by (egoid, AcademicPeriod) with semester-to-semester first differences
+        (delta_gpa, delta_duration, delta_onset_sd, delta_wake_sd, delta_consistency_sd)
+        from each student's previous observed semester, plus prev_period, is_consecutive,
+        nights_prev, and nights_curr.
     """
     grades = pd.read_csv(DATA / 'CourseGrades(3-6-20).csv')
     sleep = pd.read_csv(DATA / 'FitbitSleep(1-30-20).csv').dropna(subset=['timeoutofbed'])
@@ -189,10 +213,49 @@ def load_rq2_data(include_holidays=False, min_nights=15, min_semesters=2):
         .shift(1)
     )
     deltas.insert(0, 'prev_period', prev_period.loc[deltas.index].astype('int64'))
+
+    # Flag directly consecutive Fall/Spring transitions: YYYY10 -> YYYY20 (+10) or YYYY20 -> (YYYY+1)10 (+90)
+    curr_period = deltas.index.get_level_values('AcademicPeriod').to_numpy()
+    prev_p = deltas['prev_period'].to_numpy()
+    expected_next = prev_p + np.where(prev_p % 100 == 10, 10, 90)
+    deltas.insert(1, 'is_consecutive', curr_period == expected_next)
+
     deltas['nights_prev'] = panel.groupby(level='egoid')['nights'].shift(1).loc[deltas.index].astype('int64')
     deltas['nights_curr'] = panel.loc[deltas.index, 'nights'].astype('int64')
 
+    if consecutive_only:
+        deltas = deltas[deltas['is_consecutive']].copy()
+
     return panel, deltas
+
+
+# =============================================================================
+# RQ3: Exam periods vs. regular teaching periods (TO BE IMPLEMENTED)
+# =============================================================================
+
+def is_exam_period(dates, calendar):
+    """TODO (RQ3): Return boolean Series identifying nights within final exam windows.
+
+    Planned implementation:
+    - Filter `calendar['Event'].str.lower().str.contains('final', na=False)`.
+    - Parse `Beginning event date` and `End event date` (`%Y%m%d`) and return a boolean Series
+      True when `pd.to_datetime(dates)` falls between any `(start, end)` final exam window.
+    """
+    raise NotImplementedError('RQ3 period classification not implemented yet.')
+
+
+def load_rq3_data(min_exam_nights=5, min_teaching_nights=20):
+    """TODO (RQ3): Compare sleep behavior during exam periods vs. regular teaching periods.
+
+    Planned implementation:
+    1. Keep term-time nights via `in_term(sleep['dataDate'], calendar)`.
+    2. Split nights into `exam` (`is_exam_period`) vs. `teaching` (`~is_exam_period`).
+    3. Aggregate sleep metrics (`_aggregate_sleep`) separately for `exam` and `teaching` periods
+       (per `egoid` across all semesters, or per `(egoid, AcademicPeriod)`).
+    4. Join with `gpa` from `CourseGrades(3-6-20).csv` and filter by `min_exam_nights` and
+       `min_teaching_nights`.
+    """
+    raise NotImplementedError('RQ3 data loader not implemented yet.')
 
 
 if __name__ == '__main__':
@@ -240,7 +303,8 @@ if __name__ == '__main__':
 
     # RQ2 summary
     panel, deltas = load_rq2_data()
+    n_consec = int(deltas['is_consecutive'].sum())
     print(f'\n[RQ2] Panel: {len(panel)} student-semesters across {panel.index.get_level_values(0).nunique()} students')
     print(panel[['gpa', 'duration', 'onset_sd', 'wake_sd', 'consistency_sd', 'nights']].describe().round(2))
-    print(f'\n[RQ2] Deltas: {len(deltas)} semester-to-semester transitions')
+    print(f'\n[RQ2] Deltas: {len(deltas)} transitions ({n_consec} consecutive, {len(deltas) - n_consec} skipped-semester)')
     print(deltas.describe().round(2))
