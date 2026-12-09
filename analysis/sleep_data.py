@@ -230,32 +230,68 @@ def load_rq2_data(include_holidays=False, min_nights=30, min_semesters=2, consec
 
 
 # =============================================================================
-# RQ3: Exam periods vs. regular teaching periods (TO BE IMPLEMENTED)
+# RQ3: Exam periods vs. regular teaching periods
 # =============================================================================
 
-def is_exam_period(dates, calendar):
-    """TODO (RQ3): Return boolean Series identifying nights within final exam windows.
+def is_exam_period(dates, calendar, study_weekend=False):
+    """True for dates inside a final-exam window from Calendar.csv (Mon-Fri, 5 days per semester).
 
-    Planned implementation:
-    - Filter `calendar['Event'].str.lower().str.contains('final', na=False)`.
-    - Parse `Beginning event date` and `End event date` (`%Y%m%d`) and return a boolean Series
-      True when `pd.to_datetime(dates)` falls between any `(start, end)` final exam window.
+    dataDate is the wake-up date, so the night before Monday's first exam counts as exam period.
+    study_weekend=True also counts the Saturday and Sunday before the exams (7 days per semester);
+    otherwise that weekend counts as teaching period.
     """
-    raise NotImplementedError('RQ3 period classification not implemented yet.')
+    event = calendar['Event'].str.lower()
+    date = calendar[['Beginning event date', 'End event date']].apply(pd.to_datetime, format='%Y%m%d')
+    exams = date[event.str.contains('final', na=False)]
+    night = pd.to_datetime(dates)
+    exam = pd.Series(False, index=night.index)
+    for start, end in exams.itertuples(index=False):
+        if study_weekend:
+            start -= pd.Timedelta(days=2)
+        exam |= night.between(start, end)
+    return exam
 
 
-def load_rq3_data(min_exam_nights=5, min_teaching_nights=20):
-    """TODO (RQ3): Compare sleep behavior during exam periods vs. regular teaching periods.
+def load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=False):
+    """Per-student, per-semester sleep in exam vs. teaching periods, with that semester's GPA (RQ3).
 
-    Planned implementation:
-    1. Keep term-time nights via `in_term(sleep['dataDate'], calendar)`.
-    2. Split nights into `exam` (`is_exam_period`) vs. `teaching` (`~is_exam_period`).
-    3. Aggregate sleep metrics (`_aggregate_sleep`) separately for `exam` and `teaching` periods
-       (per `egoid` across all semesters, or per `(egoid, AcademicPeriod)`).
-    4. Join with `gpa` from `CourseGrades(3-6-20).csv` and filter by `min_exam_nights` and
-       `min_teaching_nights`.
+    min_exam_nights : int, default 4
+        Exam windows are only 5 nights, so allow one missing night. SDs over 4-5 nights are
+        rough estimates: rely mainly on exam_duration.
+    min_teaching_nights : int, default 30
+        Same threshold as load_data() and load_rq2_data().
+    study_weekend : bool, default False
+        If True, the Saturday and Sunday before the exams count as exam period (max 7 exam nights
+        instead of 5). Use it as a sensitivity check next to the official Mon-Fri exam window.
+
+    Returns
+    -------
+    pd.DataFrame indexed by (egoid, AcademicPeriod) with gpa and, for each of the prefixes
+    exam_ and teaching_: duration, onset_sd, wake_sd, consistency_sd, nights.
+    Teaching period = term-time nights (breaks excluded) outside the exam window.
     """
-    raise NotImplementedError('RQ3 data loader not implemented yet.')
+    grades = pd.read_csv(DATA / 'CourseGrades(3-6-20).csv')
+    sleep = pd.read_csv(DATA / 'FitbitSleep(1-30-20).csv').dropna(subset=['timeoutofbed'])
+    calendar = pd.read_csv(DATA / 'Calendar.csv', dtype={'Beginning event date': str, 'End event date': str})
+
+    # --- Academic performance: semester GPA per (egoid, AcademicPeriod) ---
+    grades['points'] = grades['FinalGrade'].map(GRADE_POINTS)
+    gpa = grades.dropna(subset=['points']).groupby(['egoid', 'AcademicPeriod'])['points'].mean()
+
+    # --- Term-time nights only (breaks excluded), labelled by semester and exam/teaching period ---
+    sleep['AcademicPeriod'] = assign_academic_period(sleep['dataDate'], calendar)
+    sleep = sleep.dropna(subset=['AcademicPeriod']).copy()
+    sleep['AcademicPeriod'] = sleep['AcademicPeriod'].astype('int64')
+    sleep['period'] = np.where(is_exam_period(sleep['dataDate'], calendar, study_weekend), 'exam', 'teaching')
+
+    # One row per (egoid, AcademicPeriod), columns like exam_duration and teaching_duration.
+    sleep_agg = _aggregate_sleep(sleep, ['egoid', 'AcademicPeriod', 'period']).unstack('period')
+    sleep_agg.columns = [f'{period}_{metric}' for metric, period in sleep_agg.columns]
+
+    df = sleep_agg.join(gpa.rename('gpa'), how='inner').dropna()
+    df = df[(df['exam_nights'] >= min_exam_nights) & (df['teaching_nights'] >= min_teaching_nights)]
+    metrics = ['duration', 'onset_sd', 'wake_sd', 'consistency_sd', 'nights']
+    return df[['gpa'] + [f'{p}_{m}' for p in ('exam', 'teaching') for m in metrics]].sort_index()
 
 
 if __name__ == '__main__':
@@ -295,6 +331,20 @@ if __name__ == '__main__':
         else:
             assert actual == expected, f'{dt}: expected {expected}, got {actual}'
 
+    # Self-check exam windows: Fall 2015 finals were Mon 14 - Fri 18 Dec, Spring 2016 Mon 2 - Fri 6 May.
+    exam_checks = {'2015-12-13': False,  # Sunday before finals (study weekend)
+                   '2015-12-14': True,   # first exam day
+                   '2015-12-18': True,   # last exam day
+                   '2015-12-19': False,  # after finals
+                   '2016-05-04': True,   # Spring 2016 finals
+                   '2016-04-20': False}  # Spring 2016 teaching week
+    got_exam = is_exam_period(pd.Series(list(exam_checks)), calendar)
+    assert got_exam.tolist() == list(exam_checks.values()), dict(zip(exam_checks, got_exam))
+    # With the study weekend, Sat 12 and Sun 13 Dec also count, Fri 11 Dec still doesn't.
+    weekend = is_exam_period(pd.Series(['2015-12-11', '2015-12-12', '2015-12-13', '2015-12-14']),
+                             calendar, study_weekend=True)
+    assert weekend.tolist() == [False, True, True, True], weekend.tolist()
+
     # RQ1 / RQ4 summary
     for holidays in (False, True):
         df = load_data(include_holidays=holidays)
@@ -308,3 +358,13 @@ if __name__ == '__main__':
     print(panel[['gpa', 'duration', 'onset_sd', 'wake_sd', 'consistency_sd', 'nights']].describe().round(2))
     print(f'\n[RQ2] Deltas: {len(deltas)} transitions ({n_consec} consecutive, {len(deltas) - n_consec} skipped-semester)')
     print(deltas.describe().round(2))
+
+    # RQ3 summary
+    rq3 = load_rq3_data()
+    # Self-check: an exam window has 5 days (7 with the study weekend), so more nights means the split is wrong.
+    assert rq3['exam_nights'].between(4, 5).all(), rq3['exam_nights'].value_counts()
+    rq3_weekend = load_rq3_data(study_weekend=True)
+    assert rq3_weekend['exam_nights'].between(4, 7).all(), rq3_weekend['exam_nights'].value_counts()
+    print(f'\n[RQ3] {len(rq3)} student-semesters across {rq3.index.get_level_values(0).nunique()} students')
+    print(rq3.describe().round(2))
+    print(f'[RQ3] with study weekend: {len(rq3_weekend)} student-semesters')
