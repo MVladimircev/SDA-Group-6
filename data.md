@@ -117,10 +117,44 @@ panel, deltas = load_rq2_data(
 |---|---|---|
 | `prev_period` | `int` | The student's previous observed `AcademicPeriod` code. |
 | `is_consecutive` | `bool` | `True` when `AcademicPeriod` directly follows `prev_period` in the regular Fall/Spring sequence (`YYYY10 -> YYYY20` or `YYYY20 -> (YYYY+1)10`); `False` when one or more semesters were skipped. |
-| `delta_gpa` | `grade points` | Change in semester GPA from `prev_period` to `AcademicPeriod` ($	ext{GPA}_t - 	ext{GPA}_{t-1}$). |
-| `delta_duration` | `min/day` | Change in mean daily sleep duration ($	ext{duration}_t - 	ext{duration}_{t-1}$; positive = sleeping longer). |
-| `delta_onset_sd`, `delta_wake_sd`, `delta_consistency_sd` | `min` | Change in sleep timing variability ($	ext{SD}_t - 	ext{SD}_{t-1}$; negative = improved sleep consistency). |
+| `delta_gpa` | `grade points` | Change in semester GPA from `prev_period` to `AcademicPeriod` ($\text{GPA}_t - \text{GPA}_{t-1}$). |
+| `delta_duration` | `min/day` | Change in mean daily sleep duration ($\text{duration}_t - \text{duration}_{t-1}$; positive = sleeping longer). |
+| `delta_onset_sd`, `delta_wake_sd`, `delta_consistency_sd` | `min` | Change in sleep timing variability ($\text{SD}_t - \text{SD}_{t-1}$; negative = improved sleep consistency). |
 | `nights_prev`, `nights_curr` | `count` | Number of valid sleep nights in `prev_period` and the current `AcademicPeriod`, respectively. |
+
+### RQ3: Exam vs. Teaching Period Loader (`load_rq3_data`)
+
+Import `load_rq3_data` from `analysis/sleep_data.py` inside `analysis/` (or `from analysis.sleep_data import load_rq3_data` from the repository root):
+
+```python
+from sleep_data import load_rq3_data
+
+# Default: official Mon-Fri exam window, >= 4 exam nights and >= 30 teaching nights per semester
+df = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=False)
+```
+
+Each night in a semester is labelled **exam** (inside the `Final exams` window of `Calendar.csv`) or **teaching** (all other term-time nights, mid-semester breaks excluded). Because `dataDate` is the wake-up date, the night before Monday's first exam counts as exam period.
+
+#### Parameters
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `min_exam_nights` | `int` | `4` | Minimum exam-period nights per semester. The exam window has at most `5` nights (`7` with `study_weekend=True`), so the default allows one missing night. |
+| `min_teaching_nights` | `int` | `30` | Minimum teaching-period nights per semester (matches `load_data()` and `load_rq2_data()`). |
+| `study_weekend` | `bool` | `False` | When `True`, the Saturday and Sunday before the exams also count as exam period. Intended as a sensitivity check next to the official Mon–Fri window. |
+
+#### Output Columns
+
+`load_rq3_data()` returns a `pandas.DataFrame` indexed by `(egoid, AcademicPeriod)` (`899` rows across `195` students under default settings; `969` rows with `study_weekend=True`):
+
+| Column | Unit | Definition |
+|---|---|---|
+| `gpa` | `0.0 – 4.0` | Mean grade points across graded courses for the student in that `AcademicPeriod`. |
+| `exam_duration`, `teaching_duration` | `min/day` | Mean daily total minutes asleep (naps included) during the exam / teaching period of that semester. |
+| `exam_onset_sd`, `teaching_onset_sd` | `min` | Standard deviation of noon-shifted sleep onset time during that period. |
+| `exam_wake_sd`, `teaching_wake_sd` | `min` | Standard deviation of noon-shifted wake-up time during that period. |
+| `exam_consistency_sd`, `teaching_consistency_sd` | `min` | Mean of the onset and wake SDs for that period. Higher values indicate more irregular sleep timing. |
+| `exam_nights`, `teaching_nights` | `count` | Number of valid sleep nights in that period of the semester. |
 
 ---
 
@@ -129,13 +163,14 @@ panel, deltas = load_rq2_data(
 - **Missing days vs. nap-only days:** Days with no Fitbit record at all are treated as missing (device not worn), not as zero sleep. Days where only a nap was recorded are included in daily `duration`.
 - **Multiple sleep records on the same day:** For sleep timing (`onset_sd`, `wake_sd`), only the session whose midpoint is closest to midnight is kept per `(egoid, dataDate)`. Note that split nighttime recordings (e.g., waking briefly around `01:30` and returning to sleep) can cause the shorter segment to be selected; sensitivity checks comparing against the longest daily sleep bout are recommended.
 - **Skipped semesters in RQ2 `deltas`:** Under default filters (`min_nights=30`), `53` of `987` transitions skip one or more semesters (most commonly `201620 -> 201720`, typical of junior-year study abroad where courses are graded `S` or Fitbit wear drops). Use `consecutive_only=True` (or filter on `deltas['is_consecutive']`) for the primary first-difference regression and all transitions as a sensitivity check; `panel` models (`mixedlm`) are unaffected because each semester is centered against the student's own multi-semester mean.
-- **Scope across research questions:** `load_data()` aggregates across all semesters into a single cross-sectional row per student for **RQ1** and **RQ4**, while `load_rq2_data()` aggregates per `(egoid, AcademicPeriod)` for **RQ2**. **RQ3** TODO
+- **Scope across research questions:** `load_data()` aggregates across all semesters into a single cross-sectional row per student for **RQ1** and **RQ4**, while `load_rq2_data()` aggregates per `(egoid, AcademicPeriod)` for **RQ2**, and `load_rq3_data()` aggregates per `(egoid, AcademicPeriod)` split into exam and teaching periods for **RQ3**.
+- **RQ3 exam-period sleep:** With at most `5` (or `7`) exam nights per semester, `exam_onset_sd`, `exam_wake_sd` and `exam_consistency_sd` are rough estimates; rely mainly on `exam_duration`. The exam-period definition matters: the duration–GPA correlation for exam vs. teaching periods is `0.20` vs. `0.16` with the official Mon–Fri window, but `0.16` vs. `0.18` with `study_weekend=True`. Agree on the primary definition before modelling and report the other as a sensitivity check.
 
 ---
 
 ## Verifying the Data Pipeline
 
-Run `sleep_data.py` directly from the project root to execute built-in assertions (verifying noon-shifted time math, midnight wrap-around, academic calendar filtering, and `AcademicPeriod` mapping) and print summary statistics for both RQ1/RQ4 and RQ2:
+Run `sleep_data.py` directly from the project root to execute built-in assertions (verifying noon-shifted time math, midnight wrap-around, academic calendar filtering, `AcademicPeriod` mapping, and exam-window classification) and print summary statistics for RQ1/RQ4, RQ2 and RQ3:
 
 ```bash
 python analysis/sleep_data.py
