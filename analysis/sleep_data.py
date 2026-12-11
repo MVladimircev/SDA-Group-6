@@ -66,7 +66,21 @@ def parse_times(timetobed, timeoutofbed):
     return bed.where(bed >= 720, bed + 1440), (out - bed) % 1440
 
 
-def _aggregate_sleep(sleep, group_cols):
+def pick_main_sleep(sleep, group_cols, main_sleep='midnight'):
+    """Keep one sleep record per group and day (needs 'bed' and 'inbed' from parse_times).
+
+    main_sleep='midnight': the record whose midpoint is closest to midnight (default, naps dropped).
+    main_sleep='longest': the record with the most minutes asleep (sensitivity check).
+    """
+    assert main_sleep in ('midnight', 'longest'), main_sleep
+    keys = group_cols + ['dataDate']
+    if main_sleep == 'longest':
+        return sleep.loc[sleep.groupby(keys)['minsasleep'].idxmax()]
+    from_midnight = (sleep['bed'] + sleep['inbed'] / 2 - 1440).abs()
+    return sleep.loc[sleep.assign(from_midnight=from_midnight).groupby(keys)['from_midnight'].idxmin()]
+
+
+def _aggregate_sleep(sleep, group_cols, main_sleep='midnight'):
     """Compute duration (min/day), onset_sd, wake_sd, consistency_sd (min), and nights per group."""
     sleep = sleep.copy()
     sleep['bed'], sleep['inbed'] = parse_times(sleep['timetobed'], sleep['timeoutofbed'])
@@ -82,10 +96,8 @@ def _aggregate_sleep(sleep, group_cols):
         .mean()
     )
 
-    # --- Naps: for timing, per day keep only the sleep whose midpoint is closest to midnight ---
-    midpoint = sleep['bed'] + sleep['inbed'] / 2
-    sleep['from_midnight'] = (midpoint - 1440).abs()
-    sleep = sleep.loc[sleep.groupby(group_cols + ['dataDate'])['from_midnight'].idxmin()]
+    # --- Naps: for timing, per day keep only the main sleep (closest to midnight by default) ---
+    sleep = pick_main_sleep(sleep, group_cols, main_sleep)
     nights = sleep.groupby(group_cols).size()
 
     # --- Sleep consistency: SD of falling-asleep time and of wake time ---
@@ -108,12 +120,13 @@ def _aggregate_sleep(sleep, group_cols):
 # RQ1 & RQ4: Cross-sectional per-student averages across all semesters
 # =============================================================================
 
-def load_data(include_holidays=False, min_nights=30):
+def load_data(include_holidays=False, min_nights=30, main_sleep='midnight'):
     """One row per student: gpa, duration (min/day), onset_sd, wake_sd, consistency_sd (min), nights.
 
     include_holidays=False keeps only nights from first day of classes to last exam day, minus breaks.
     include_holidays=True keeps all recorded nights year-round (including summer and winter breaks).
     min_nights: drop students with fewer valid nights (default 30).
+    main_sleep: which record per day is used for timing, 'midnight' (default) or 'longest'.
     """
     grades = pd.read_csv(DATA / 'CourseGrades(3-6-20).csv')
     sleep = pd.read_csv(DATA / 'FitbitSleep(1-30-20).csv').dropna(subset=['timeoutofbed'])
@@ -127,7 +140,7 @@ def load_data(include_holidays=False, min_nights=30):
     if not include_holidays:
         sleep = sleep[in_term(sleep['dataDate'], calendar)].copy()
 
-    sleep_agg = _aggregate_sleep(sleep, ['egoid'])
+    sleep_agg = _aggregate_sleep(sleep, ['egoid'], main_sleep)
 
     # Students without grades or sleep data drop out here (NaN in gpa or the sleep columns).
     df = sleep_agg.join(gpa.rename('gpa'), how='inner').dropna()
@@ -330,6 +343,12 @@ if __name__ == '__main__':
             assert pd.isna(actual), f'{dt}: expected NA, got {actual}'
         else:
             assert actual == expected, f'{dt}: expected {expected}, got {actual}'
+
+    # Self-check main-sleep choice: a split night (22:00-01:00 and 02:00-10:00) on one day.
+    split = pd.DataFrame({'egoid': [1, 1], 'dataDate': ['2015-09-15'] * 2, 'minsasleep': [170, 470]})
+    split['bed'], split['inbed'] = parse_times(pd.Series(['22:00:00', '02:00:00']), pd.Series(['01:00:00', '10:00:00']))
+    assert pick_main_sleep(split, ['egoid'])['minsasleep'].tolist() == [170]  # midpoint 23:30 is closest
+    assert pick_main_sleep(split, ['egoid'], 'longest')['minsasleep'].tolist() == [470]
 
     # Self-check exam windows: Fall 2015 finals were Mon 14 - Fri 18 Dec, Spring 2016 Mon 2 - Fri 6 May.
     exam_checks = {'2015-12-13': False,  # Sunday before finals (study weekend)
