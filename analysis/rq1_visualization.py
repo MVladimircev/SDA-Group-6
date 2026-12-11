@@ -1,42 +1,19 @@
-import matplotlib.pyplot as plt
+from plots import plot_coefficients
 from rq1_models import combined_model
 from sleep_data import load_data
 
 ## RQ1: Is sleep consistency a stronger predictor of academic performance than average sleep duration?
 
-def plot_rq1_coeff(model3):
-    """
-    Plot standarized regression coefficients and 95% HC3 confidence intervals 
-    from the combined model to compare sleep duration and consistency.
-    """
-    # get the estimated coefficients (beta1, beta2) and CI
-    coeffs = model3.params
-    ci = model3.conf_int()
-
-    predictors = ['duration', 'consistency_sd']
-
-    plt.figure(figsize=(7, 4))
-
-    for i, var in enumerate(predictors):
-        # draw the 95% CI line from lower bound to upper bound
-        lower = ci.loc[var, 0]
-        upper = ci.loc[var, 1]
-        plt.plot([lower, upper], [i,i], linewidth=2)
-        # draw coefficient estimate in the middle
-        plt.scatter(coeffs[var], i)
-
-    labels = ['Sleep duration', 'Sleep consistency SD']
-
-    plt.axvline(x=0, color='red', linestyle='--')
-    plt.yticks([0, 1], labels)
-    plt.xlabel('Standardized effect on GPA (95% CI)')
-    plt.title('Effect of sleep duration vs consistency on GPA')
-    plt.tight_layout()
-    plt.savefig('rq1.png')
-    plt.show()
-
 
 if __name__ == "__main__":
-  df1 = load_data(include_holidays=False, min_nights=30)
-  model3_rq1 = combined_model(df1)
-  plot_rq1_coeff(model3_rq1)
+    df1 = load_data(include_holidays=False, min_nights=30)
+    model3_rq1 = combined_model(df1)
+
+    # Consistency has a negative effect, so 'duration + consistency_sd' is the difference in strength:
+    # below 0 means consistency is the stronger predictor. Its CI crossing 0 means H0 is not rejected.
+    rq1_rows = [
+        (model3_rq1, "duration", "Sleep duration"),
+        (model3_rq1, "consistency_sd", "Sleep timing variability"),
+        (model3_rq1, "duration + consistency_sd", "Strength difference (0 = equal)"),
+    ]
+    plot_coefficients(rq1_rows, "GPA difference per SD (95% CI)", "rq1_duration_vs_consistency.png")
