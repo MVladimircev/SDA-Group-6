@@ -1,5 +1,4 @@
 import statsmodels.formula.api as smf
-import matplotlib.pyplot as plt
 import numpy as np
 from sleep_data import load_rq2_data
 
@@ -27,7 +26,7 @@ def duration_change_model(deltas):
 
 def consistency_change_model(deltas):
     '''
-    Fit a first difference linear regression model to examine whether within student changes in sleep timing variability. between semesters are associated with changes in GPA.
+    Fit a first difference linear regression model to examine whether within student changes in sleep timing variability between semesters are associated with changes in GPA.
 
     Standard errors are clustered at the student level to account for dependence between repeated observations of the same student.
 
