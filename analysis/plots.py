@@ -9,7 +9,8 @@ FIGURES = Path(__file__).resolve().parent.parent / 'figures'
 def extract_coefficient(model, predictor):
     '''
     Helper function that accepts a fitted regression model and the name of the predictor that will get visualised.
-    The predictor can also be a sum of predictors, e.g. 'onset_sd + wake_sd', to plot their combined effect.
+    The predictor can also be a sum or difference of predictors, e.g. 'onset_sd + wake_sd' or
+    'exam_duration - teaching_duration', to plot their combined effect or their difference.
 
     Returns the coefficient as well as lower and upper error distances.
     '''
@@ -18,7 +19,7 @@ def extract_coefficient(model, predictor):
         coefficient = model.params[predictor]
         ci_lower, ci_upper = model.conf_int().loc[predictor]
     else:
-        # A sum like 'onset_sd + wake_sd' (not supported by mixed models, whose t_test needs a matrix).
+        # A sum or difference like 'onset_sd + wake_sd' (not supported by mixed models, whose t_test needs a matrix).
         test = model.t_test(predictor)
         coefficient = test.effect[0]
         ci_lower, ci_upper = test.conf_int()[0]
