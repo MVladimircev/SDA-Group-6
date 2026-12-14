@@ -426,11 +426,15 @@ FodyWeavers.xsd
 #*.lscache
 
 # ---- SDA project (Python / data analysis) ----
-# Dataset is downloaded by each person (see README). CommEvents alone is 6.2 GB,
-# GitHub rejects files over 100 MB. Use `git add -f` if you really need to commit a small CSV.
+# The 4 dataset files we use are in the repo (requested by the TAs). Everything else in data/
+# stays ignored, especially CommEvents (6.2 GB; GitHub rejects files over 100 MB).
 data/*
-!data/.gitkeep
 *.csv
+!data/.gitkeep
+!data/BasicSurvey(3-6-20).csv
+!data/Calendar.csv
+!data/CourseGrades(3-6-20).csv
+!data/FitbitSleep(1-30-20).csv
 # Python environments and Jupyter autosaves
 .venv/
 venv/

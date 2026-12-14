@@ -32,10 +32,10 @@ We compare **sleep consistency** and **sleep duration** in university students, 
    pip install -r requirements.txt
    ```
    Then select `.venv` as the interpreter (PyCharm: bottom-right corner; VS Code: `Ctrl+Shift+P` → **Python: Select Interpreter**). Need a new package? Add it to `requirements.txt` in your PR.
-5. **Download the data** from [Zenodo](https://zenodo.org/records/21904040) into `data/`, keeping the file names: `FitbitSleep(1-30-20).csv`, `CourseGrades(3-6-20).csv`, `Calendar.csv`, `BasicSurvey(3-6-20).csv`. Skip `CommEvents` (6.2 GB). All `.csv` files are ignored by git, so the data can't be committed by accident.
+5. **The data is included** in `data/` (requested by the TAs), so there's nothing to download: `FitbitSleep(1-30-20).csv`, `CourseGrades(3-6-20).csv`, `Calendar.csv`, `BasicSurvey(3-6-20).csv`. Source: [NetHealth on Zenodo](https://zenodo.org/records/21904040), CC BY 4.0 (see References). Other `.csv` files stay ignored by git, so `CommEvents` (6.2 GB) or your own exports can't be committed by accident.
 
 ```
-data/       # dataset (local only, not in git)
+data/       # the 4 dataset files we use (in git, requested by the TAs)
 analysis/   # our code: .py scripts (and notebooks if you want)
 ```
 
