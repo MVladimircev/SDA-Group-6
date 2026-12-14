@@ -58,7 +58,7 @@ def wald_test_model(model3):
 
 
 if __name__ == "__main__":
-    df = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=False)
+    df = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=True)
 
     model1 = exam_teaching_duration_model(df)
     model2 = exam_teaching_consistency_model(df)
