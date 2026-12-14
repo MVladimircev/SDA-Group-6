@@ -53,7 +53,7 @@ def plot_rq3_means(df):
 
 
 if __name__ == "__main__":
-    df3 = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=False)
+    df3 = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=True)
     model3_rq3 = combined_rq3_model(df3)
     plot_rq3_coeff(model3_rq3)
     plot_rq3_means(df3)
