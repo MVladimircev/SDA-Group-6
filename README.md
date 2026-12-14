@@ -47,7 +47,7 @@ data.md                     # what the data is, all choices, and how to use the 
 
 ### Running the analysis
 
-All code is plain `.py` scripts (no notebooks: git can't merge those). Every script runs from any folder; the data, model and summary scripts also run built-in self-checks:
+All code is plain `.py` scripts. Every script runs from any folder; the data, model and summary scripts also run built-in self-checks:
 
 ```bash
 python analysis/results_summary.py      # the 4 main results, Holm-corrected
