@@ -133,8 +133,9 @@ Import `load_rq3_data` from `analysis/sleep_data.py` inside `analysis/` (or `fro
 ```python
 from sleep_data import load_rq3_data
 
-# Default: official Mon-Fri exam window, >= 4 exam nights and >= 30 teaching nights per semester
-df = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=False)
+# Team's primary definition: exam window incl. the study weekend (function default False = Mon-Fri only),
+# >= 4 exam nights and >= 30 teaching nights per semester
+df = load_rq3_data(min_exam_nights=4, min_teaching_nights=30, study_weekend=True)
 ```
 
 Each night in a semester is labelled **exam** (inside the `Final exams` window of `Calendar.csv`) or **teaching** (all other term-time nights, mid-semester breaks excluded). Because `dataDate` is the wake-up date, the night before Monday's first exam counts as exam period.
@@ -170,8 +171,9 @@ All modeling scripts live in `analysis/` and output 300 DPI coefficient and summ
 |---|---|---|---|
 | **RQ1** | `analysis/rq1_models.py` | `load_data()` (`N = 211`): HC3-robust OLS (`duration_model`, `consistency_model`, `combined_model`, `interaction_model`). | `analysis/rq1_visualization.py` $\rightarrow$ `rq1_duration_vs_consistency.png` |
 | **RQ2** | `analysis/rq2_models.py` | `load_rq2_data(consecutive_only=True)` (`934` transitions; `1,191` panel rows): semester-FE first-difference OLS clustered by `egoid`, within/between `mixed_effects_model`, and two-way `fixed_effects_model`. | `analysis/rq2_visualizations.py` $\rightarrow$ `rq2_duration.png`, `rq2_consistency.png`, `rq2_within_between.png` |
-| **RQ3** | `analysis/rq3_models.py` | `load_rq3_data(study_weekend=False)` (`899` rows, `195` students): standardized OLS clustered by `egoid` (`exam_teaching_duration_model`, `exam_teaching_consistency_model`, `combined_rq3_model`) + `wald_test_model`. | `analysis/rq3_visualization.py` $\rightarrow$ `rq3_exam_vs_teaching.png`, `rq3_means.png` |
+| **RQ3** | `analysis/rq3_models.py` | `load_rq3_data(study_weekend=True)` (`969` rows, `200` students): standardized OLS clustered by `egoid` (`exam_teaching_duration_model`, `exam_teaching_consistency_model`, `combined_rq3_model`) + `wald_test_model`. | `analysis/rq3_visualization.py` $\rightarrow$ `rq3_exam_vs_teaching.png`, `rq3_means.png` |
 | **RQ4** | `analysis/rq4_models.py` | Extends `rq1_models.combined_model`: `onset_wake_model`, `single_timing_model`, `controls_model` (`BasicSurvey` gender, race, parental income), and `sensitivity_models` (`include_holidays`, `min_nights`, `main_sleep='longest'`). | `analysis/rq4_visualizations.py` $\rightarrow$ `rq4_consistency_robustness.png`, `rq4_duration_robustness.png`, `rq4_onset_vs_wake.png` |
+| **All** | `analysis/results_summary.py` | One pre-agreed main test per RQ (RQ1 strength difference, RQ2 first-difference `duration_change_model`, RQ3 `exam_duration = teaching_duration` with `study_weekend=True`, RQ4 `consistency_sd` in `combined_model`), Holm-corrected over 4 tests. All other models are exploratory. | Prints the results table (no figure) |
 
 ---
 
@@ -181,7 +183,7 @@ All modeling scripts live in `analysis/` and output 300 DPI coefficient and summ
 - **Multiple sleep records on the same day:** For sleep timing (`onset_sd`, `wake_sd`), only the session whose midpoint is closest to midnight is kept per `(egoid, dataDate)`. Note that split nighttime recordings (e.g., waking briefly around `01:30` and returning to sleep) can cause the shorter segment to be selected; a sensitivity check with `load_data(main_sleep='longest')` gives the same conclusion for RQ4 (consistency coefficient `-0.079` vs. `-0.089`, both `p < 0.01`).
 - **Skipped semesters in RQ2 `deltas`:** Under default filters (`min_nights=30`), `53` of `987` transitions skip one or more semesters (most commonly `201620 -> 201720`, typical of junior-year study abroad where courses are graded `S` or Fitbit wear drops). `analysis/rq2_models.py` and `analysis/rq2_visualizations.py` use `consecutive_only=True` (`934` transitions) for first-difference regressions while keeping all `1,191` student-semesters in `panel` for `mixed_effects_model` and `fixed_effects_model`.
 - **Scope across research questions:** `load_data()` aggregates across all semesters into a single cross-sectional row per student for **RQ1** and **RQ4**, while `load_rq2_data()` aggregates per `(egoid, AcademicPeriod)` for **RQ2**, and `load_rq3_data()` aggregates per `(egoid, AcademicPeriod)` split into exam and teaching periods for **RQ3**.
-- **RQ3 exam-period sleep & definition:** With at most `5` (or `7`) exam nights per semester, `exam_onset_sd`, `exam_wake_sd`, and `exam_consistency_sd` are rough estimates; `wald_test_model()` treats `exam_duration = teaching_duration` as the primary RQ3 test. Because the exam-period definition shifts the raw duration–GPA correlation (`0.20` vs. `0.16` with Mon–Fri, vs. `0.16` vs. `0.18` with `study_weekend=True`), `analysis/rq3_models.py` uses the official Mon–Fri calendar window (`study_weekend=False`) as the primary specification, with `study_weekend=True` available as a sensitivity check.
+- **RQ3 exam-period sleep & definition:** With at most `5` (or `7`) exam nights per semester, `exam_onset_sd`, `exam_wake_sd`, and `exam_consistency_sd` are rough estimates; rely mainly on `exam_duration`. `wald_test_model()` treats `exam_duration = teaching_duration` as the primary RQ3 test. The team uses `study_weekend=True` as the primary definition (the weekend before exams is study time); the official Mon–Fri window is the sensitivity check and gives the same conclusion for RQ3 (exam − teaching duration: `-0.026`, `p = 0.43` with the weekend vs. `+0.019`, `p = 0.50` Mon–Fri).
 
 ---
 
