@@ -17,7 +17,7 @@ if __name__ == "__main__":
     check_models(panel, deltas, model1, model2, model3, model4, model5)
     
     duration_models = [
-        (model1, "delta_duration", "M1 - Duration change"),
+        (model1, "delta_duration", "M1 - Duration change (main test)"),
         (model3, "delta_duration", "M3 - Combined change"),
         (model4, "duration_within", "M4 - Mixed effects"),
         (model5, "duration", "M5 - Fixed effects")
