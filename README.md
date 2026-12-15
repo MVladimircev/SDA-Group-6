@@ -35,18 +35,27 @@ We compare **sleep consistency** and **sleep duration** in university students, 
 5. **The data is included** in `data/` (requested by the TAs), so there's nothing to download: `FitbitSleep(1-30-20).csv`, `CourseGrades(3-6-20).csv`, `Calendar.csv`, `BasicSurvey(3-6-20).csv`. Source: [NetHealth on Zenodo](https://zenodo.org/records/21904040), CC BY 4.0 (see References). Other `.csv` files stay ignored by git, so `CommEvents` (6.2 GB) or your own exports can't be committed by accident.
 
 ```
-data/       # the 4 dataset files we use (in git, requested by the TAs)
-analysis/   # our code: .py scripts (and notebooks if you want)
+data/                       # the 4 dataset files we use (in git, requested by the TAs)
+analysis/sleep_data.py      # loads the data and computes the sleep measures for all RQs
+analysis/rqN_models.py      # the models per research question (RQ1-RQ4)
+analysis/rqN_visualization*.py  # the figures per research question
+analysis/plots.py           # shared plot helpers, so all figures look the same
+analysis/results_summary.py # main test per RQ, Holm-corrected
+figures/                    # the generated figures (300 dpi)
+data.md                     # what the data is, all choices, and how to use the loaders
 ```
 
-### Scripts or notebooks?
+### Running the analysis
 
-Write shared code as **`.py` scripts** in `analysis/`: git merges them line by line, no problem. Notebooks (`.ipynb`) are fine for exploring and plots, but git can't merge them, so we'll have to be careful with that. Load data with:
+All code is plain `.py` scripts. Every script runs from any folder; the data, model and summary scripts also run built-in self-checks:
 
-```python
-import pandas as pd
-sleep = pd.read_csv("data/FitbitSleep(1-30-20).csv")  # run from the project folder
+```bash
+python analysis/results_summary.py      # the 4 main results, Holm-corrected
+python analysis/rq1_models.py           # or any rqN_models.py: full model output
+python analysis/rq4_visualizations.py   # or any rqN_visualization*.py: regenerates figures/
 ```
+
+See [data.md](data.md) for what every column means and which choices we made.
 
 ---
 

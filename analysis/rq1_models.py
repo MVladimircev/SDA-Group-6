@@ -1,3 +1,4 @@
+import numpy as np
 import statsmodels.formula.api as smf
 import matplotlib.pyplot as plt
 from sleep_data import load_data
@@ -116,6 +117,15 @@ if __name__ == "__main__":
     model2 = consistency_model(df)
     model3 = combined_model(df)
     model4 = interaction_model(df)
+
+    # Self-checks: every student is used, no invalid estimates, and the RQ1 test adds exactly
+    # the two standardized coefficients (consistency is negative, so the sum is the strength difference).
+    for i, model in enumerate([model1, model2, model3, model4], start=1):
+        assert model.nobs == len(df), f"Model {i} expected {len(df)} students, got {model.nobs}"
+        assert np.isfinite(model.params).all(), f"Model {i} contains non finite parameter estimates"
+    strength = model3.t_test("duration + consistency_sd = 0")
+    assert abs(strength.effect[0] - (model3.params["duration"] + model3.params["consistency_sd"])) < 1e-12
+    print(f"All RQ1 self checks passed ({len(df)} students).")
 
     print("\nModel 1 - Duration")
     print(model1.summary())
