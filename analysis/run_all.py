@@ -5,11 +5,13 @@ Figures are saved to figures/ without opening plot windows.
 """
 import runpy
 import time
+import warnings
 from pathlib import Path
 
 import matplotlib
 
 matplotlib.use('Agg')  # save figures only; plt.show() in the scripts then does nothing
+warnings.filterwarnings('ignore', message='FigureCanvasAgg is non-interactive')  # that no-op's warning
 
 ANALYSIS = Path(__file__).resolve().parent
 SCRIPTS = [

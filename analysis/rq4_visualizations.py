@@ -1,7 +1,35 @@
+import matplotlib.pyplot as plt
+import numpy as np
+from scipy.stats import pearsonr
+
 from sleep_data import load_data
 from rq1_models import combined_model
 from rq4_models import onset_wake_model, single_timing_model, controls_model, sensitivity_models
-from plots import extract_coefficient, plot_coefficients
+from plots import FIGURES, extract_coefficient, plot_coefficients, plot_paired_coefficients
+
+
+def plot_duration_vs_variability(df, filename):
+    '''
+    Scatter of sleep duration (hours/night) against sleep timing variability (min), one dot per student,
+    with a least-squares line and Pearson r, to show whether irregular sleepers sleep less.
+    '''
+
+    x, y = df['consistency_sd'], df['duration'] / 60
+    r, p = pearsonr(x, y)
+    slope, intercept = np.polyfit(x, y, 1)
+
+    with plt.rc_context({'font.size': 13}):
+        fig, ax = plt.subplots(figsize=(8, 5))
+        ax.scatter(x, y, color='#444444', alpha=0.6)
+        xs = np.array([x.min(), x.max()])
+        ax.plot(xs, intercept + slope * xs, color='#0e7a46', linewidth=2)
+        ax.set_xlabel('Sleep timing variability (min, higher = less regular)')
+        ax.set_ylabel('Sleep duration (hours/night)')
+        ax.set_title(f'r = {r:.2f}, p = {p:.3f}, N = {len(df)}')
+        plt.tight_layout()
+        FIGURES.mkdir(exist_ok=True)
+        plt.savefig(FIGURES / filename, dpi=300, bbox_inches='tight')
+        plt.show()
 
 
 if __name__ == "__main__":
@@ -47,3 +75,11 @@ if __name__ == "__main__":
     ]
     plot_coefficients(timing, "GPA difference per SD more variability (at equal duration)",
                       "rq4_onset_vs_wake.png")
+
+    # 4. Figures 1 and 2 in one graph for the slides, on one scale: variability stays below 0, duration doesn't.
+    paired = [(label, model, {'variability': 'consistency_sd', 'duration': 'duration'}) for model, _, label in robustness]
+    plot_paired_coefficients(paired, 'Estimated GPA difference per SD (95% CI), open dot = not significant',
+                             'rq4_variability_vs_duration.png')
+
+    # 5. Do irregular sleepers sleep less? Only slightly, so duration and timing are largely separate measures.
+    plot_duration_vs_variability(df, 'rq4_duration_vs_variability.png')

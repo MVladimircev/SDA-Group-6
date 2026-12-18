@@ -23,7 +23,7 @@ python -m venv .venv
 source .venv/bin/activate       # Mac/Linux
 pip install -r requirements.txt
 
-python analysis/run_all.py      # everything: self-checks, all models, all figures (~30 s)
+python analysis/run_all.py      # everything: self-checks, all models, all figures (~1 min)
 ```
 
 `run_all.py` ends with the table of the 4 main results (one pre-agreed test per RQ, Holm-corrected) and saves all figures to `figures/` without opening plot windows. To run one part, run its script on its own, from any folder:
@@ -36,7 +36,7 @@ python analysis/run_all.py      # everything: self-checks, all models, all figur
 | `python analysis/rq1_visualization.py` | `figures/rq1_duration_vs_consistency.png` |
 | `python analysis/rq2_visualizations.py` | `figures/rq2_duration.png`, `rq2_consistency.png`, `rq2_within_between.png` |
 | `python analysis/rq3_visualization.py` | `figures/rq3_exam_vs_teaching.png`, `rq3_means.png` |
-| `python analysis/rq4_visualizations.py` | `figures/rq4_consistency_robustness.png`, `rq4_duration_robustness.png`, `rq4_onset_vs_wake.png` |
+| `python analysis/rq4_visualizations.py` | `figures/rq4_consistency_robustness.png`, `rq4_duration_robustness.png`, `rq4_onset_vs_wake.png`, `rq4_variability_vs_duration.png`, `rq4_duration_vs_variability.png` |
 
 The data, model and summary scripts run built-in self-checks (`assert`) before printing results.
 
@@ -59,3 +59,5 @@ CONTRIBUTING.md             # how our team works with git (setup, branches, revi
 ## Data
 
 We use four files from the NetHealth study (University of Notre Dame, Fall 2015 to Spring 2019): `FitbitSleep(1-30-20).csv`, `CourseGrades(3-6-20).csv`, `Calendar.csv` and `BasicSurvey(3-6-20).csv`. Source: [NetHealth Project Data on Zenodo](https://zenodo.org/records/21904040), CC BY 4.0. See [data.md](data.md) for what every column means and which choices we made.
+
+**Citation:** Hachen, D. S., Lizardo, O., Striegel, A., Poellabauer, C., Milenkovic, T., Chawla, N. V., & Payne, J. (2026). *NetHealth Project Data* [Dataset]. Zenodo. https://doi.org/10.5281/zenodo.21904040

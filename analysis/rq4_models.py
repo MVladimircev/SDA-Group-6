@@ -6,6 +6,7 @@ re-runs the main model under different data choices (sensitivity checks).
 """
 import pandas as pd
 import statsmodels.formula.api as smf
+from scipy.stats import pearsonr
 
 from rq1_models import combined_model
 from sleep_data import DATA, load_data
@@ -148,6 +149,12 @@ if __name__ == '__main__':
     model3 = controls_model(df, with_income=True)
     print('\nModel 3 - Controls: gender, race and parental income')
     print(model3.summary())
+
+    print('\nScale: 1 SD in minutes, and do irregular sleepers sleep less?')
+    print(f"SD duration = {df['duration'].std():.1f} min, SD consistency_sd = {df['consistency_sd'].std():.1f} min, "
+          f"SD gpa = {df['gpa'].std():.3f}")
+    r, p = pearsonr(df['duration'], df['consistency_sd'])
+    print(f'Correlation duration / consistency_sd: r = {r:.2f}, p = {p:.3f}')
 
     print('\nSensitivity checks (main RQ4 model, standardized coefficients)')
     print(sensitivity_checks(sensitivity_models()).round(4).to_string())
