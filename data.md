@@ -6,7 +6,7 @@ This document describes the NetHealth dataset files used in **SDA-Group-6**, how
 
 ## Obtaining the Data
 
-> The four files below are included in `data/` (requested by the TAs), so no download is needed. Source: [NetHealth Project Data on Zenodo](https://zenodo.org/records/21904040) (CC BY 4.0, credit the creators). For the rest of the setup, see [README.md](README.md#setup-once).
+> The four files below are included in `data/` (requested by the TAs), so no download is needed. Source: [NetHealth Project Data on Zenodo](https://zenodo.org/records/21904040) (CC BY 4.0, credit the creators). For installing and running everything, see the [README Quickstart](README.md#quickstart).
 
 ---
 
