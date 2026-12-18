@@ -6,7 +6,7 @@ This document describes the NetHealth dataset files used in **SDA-Group-6**, how
 
 ## Obtaining the Data
 
-> The four files below are included in `data/` (requested by the TAs), so no download is needed. Source: [NetHealth Project Data on Zenodo](https://zenodo.org/records/21904040) (CC BY 4.0, credit the creators). For the rest of the setup, see [README.md](README.md#setup-once).
+> The four files below are included in `data/` (requested by the TAs), so no download is needed. Source: [NetHealth Project Data on Zenodo](https://zenodo.org/records/21904040) (CC BY 4.0, credit the creators). For installing and running everything, see the [README Quickstart](README.md#quickstart).
 
 ---
 
@@ -172,7 +172,7 @@ All modeling scripts live in `analysis/` and output 300 DPI coefficient and summ
 | **RQ1** | `analysis/rq1_models.py` | `load_data()` (`N = 211`): HC3-robust OLS (`duration_model`, `consistency_model`, `combined_model`, `interaction_model`). | `analysis/rq1_visualization.py` $\rightarrow$ `rq1_duration_vs_consistency.png` |
 | **RQ2** | `analysis/rq2_models.py` | `load_rq2_data(consecutive_only=True)` (`934` transitions; `1,191` panel rows): semester-FE first-difference OLS clustered by `egoid`, within/between `mixed_effects_model`, and two-way `fixed_effects_model`. | `analysis/rq2_visualizations.py` $\rightarrow$ `rq2_duration.png`, `rq2_consistency.png`, `rq2_within_between.png` |
 | **RQ3** | `analysis/rq3_models.py` | `load_rq3_data(study_weekend=True)` (`969` rows, `200` students): standardized OLS clustered by `egoid` (`exam_teaching_duration_model`, `exam_teaching_consistency_model`, `combined_rq3_model`) + `wald_test_model`. | `analysis/rq3_visualization.py` $\rightarrow$ `rq3_exam_vs_teaching.png`, `rq3_means.png` |
-| **RQ4** | `analysis/rq4_models.py` | Extends `rq1_models.combined_model`: `onset_wake_model`, `single_timing_model`, `controls_model` (`BasicSurvey` gender, race, parental income), and `sensitivity_models` (`include_holidays`, `min_nights`, `main_sleep='longest'`). | `analysis/rq4_visualizations.py` $\rightarrow$ `rq4_consistency_robustness.png`, `rq4_duration_robustness.png`, `rq4_onset_vs_wake.png` |
+| **RQ4** | `analysis/rq4_models.py` | Extends `rq1_models.combined_model`: `onset_wake_model`, `single_timing_model`, `controls_model` (`BasicSurvey` gender, race, parental income), and `sensitivity_models` (`include_holidays`, `min_nights`, `main_sleep='longest'`). | `analysis/rq4_visualizations.py` $\rightarrow$ `rq4_consistency_robustness.png`, `rq4_duration_robustness.png`, `rq4_onset_vs_wake.png`, `rq4_variability_vs_duration.png`, `rq4_duration_vs_variability.png` |
 | **All** | `analysis/results_summary.py` | One pre-agreed main test per RQ (RQ1 strength difference, RQ2 first-difference `duration_change_model`, RQ3 `exam_duration = teaching_duration` with `study_weekend=True`, RQ4 `consistency_sd` in `combined_model`), Holm-corrected over 4 tests. All other models are exploratory. | Prints the results table (no figure) |
 
 ---
